@@ -1,0 +1,50 @@
+name: test-fetch
+on: workflow_dispatch
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.55.0 && playwright install --with-deps chromium
+      - name: 抓取测试
+        run: |
+          cat > t.py <<'PY'
+          import os, re
+          from playwright.sync_api import sync_playwright
+          URLS = {
+            "lotte": "https://chn.lottedfs.cn/kr/display/category/first?dispShopNo1=10031767&treDpth=1",
+            "ssg": "https://www.ssgdfs.com/cn/dispctg/initDispCtg?searchType=CATEGORY&disp_ctg_no=2105008740&startCount=0&listCount=40&sort=created_at_desc&viewCount=40&pageIdx=1&page=1",
+            "shilla": "https://www.shilladutyfree.cn/estore/kr/zh/c/2",
+          }
+          os.makedirs("out", exist_ok=True)
+          report = []
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              for name, url in URLS.items():
+                  page = b.new_page(locale="zh-CN", viewport={"width": 1280, "height": 900})
+                  try:
+                      r = page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                      page.wait_for_timeout(8000)
+                      for _ in range(6):
+                          page.mouse.wheel(0, 1500)
+                          page.wait_for_timeout(800)
+                      html = page.content()
+                      open(f"out/{name}.html", "w", encoding="utf-8").write(html)
+                      page.screenshot(path=f"out/{name}.png", full_page=True)
+                      report.append(f"{name}: 状态 {r.status if r else '?'} | 标题 {page.title()} | 图片 {page.locator('img').count()} | REF字样 {len(re.findall(r'REF', html, re.I))}")
+                  except Exception as e:
+                      report.append(f"{name}: 失败 {str(e)[:200]}")
+                  page.close()
+              b.close()
+          text = "\n".join(report)
+          print(text)
+          open("out/report.txt", "w", encoding="utf-8").write(text)
+          PY
+          python t.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: out
