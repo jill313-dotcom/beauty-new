@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="彩妆新品">
+<title>彩妆新品</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff7f9,#171114);--fg:light-dark(#261c20,#f3e9ec);--sub:light-dark(#7d6a71,#b39da5);--line:light-dark(#f2dbe2,#3d2b32);--card:light-dark(#fff,#231a1e);--hit:light-dark(#c2386b,#f08aae)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 -apple-system,system-ui,"PingFang SC",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible{outline:2px solid var(--hit);outline-offset:2px}
+main{padding:0 8px calc(24px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:2;background:var(--bg);margin:0 -8px;padding:calc(12px + env(safe-area-inset-top)) 8px 8px}
+h1{font-size:22px;line-height:1.2;margin:0;text-align:center}
+#note{margin:3px 0 10px;text-align:center;color:var(--sub);font-size:12px}
+nav{display:flex;gap:5px}
+nav button{flex:auto;height:36px;padding:0 4px;border:1px solid var(--line);border-radius:18px;background:var(--card);white-space:nowrap}
+nav button[aria-pressed=true]{background:var(--hit);border-color:var(--hit);color:var(--bg);font-weight:600}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 6px;margin-top:6px}
+.card a{color:inherit;text-decoration:none;display:block}
+.pic{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:#7d6a71;font-size:12px}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.nb{position:absolute;top:4px;left:4px;padding:1px 6px;border-radius:9px;background:#d92f2b;color:#fff;font-size:10px;font-weight:700}
+.brand{display:block;font-weight:700;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav{display:block;width:max-content;margin-top:4px;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:12px;line-height:1.3}
+.fav[aria-pressed=true]{color:var(--hit);border-color:var(--hit)}
+.ref{display:block;width:100%;padding:7px 0;text-align:left;font-size:13px;line-height:18px;height:32px;font-weight:600;letter-spacing:-.35px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ref i{font-style:normal;font-weight:400;font-size:.74em;letter-spacing:-.4px;color:var(--sub)}
+.name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;height:2.8em;overflow-wrap:anywhere;font-size:12px}
+.price{display:block;margin-top:2px;color:var(--sub);font-size:12px;white-space:nowrap}
+.price b{color:var(--hit);font-size:13px}
+#warn{margin:4px 0 12px;padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12px}
+#warn a{color:var(--hit)}
+#empty{text-align:center;color:var(--sub);padding:60px 0}
+#all{display:block;width:100%;height:44px;margin-top:22px;border:1px solid var(--line);border-radius:22px;background:var(--card)}
+[hidden]{display:none!important}
+/* 电脑上看时显示成 iPhone 13 的大小（390×844） */
+@media(min-width:500px){body{display:grid;place-items:center;background:light-dark(#e9dde1,#0b080a)}main{width:406px;height:min(860px,calc(100vh - 20px));overflow-y:auto;background:var(--bg);border:8px solid #111;border-radius:44px;scrollbar-width:none}header{padding-top:22px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>彩妆新品</h1>
+<p id="note" role="status">正在读取…</p>
+<nav id="tabs"></nav>
+</header>
+<p id="warn" hidden></p>
+<div id="list"></div>
+<p id="empty" hidden>还没有收藏</p>
+<button id="all">全部标为已读</button>
+</main>
+<script>
+{
+let items=[],data={shops:{}};
+const $=i=>document.getElementById(i);
+const load=k=>{try{return new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch{return new Set()}};
+const save=(k,s)=>{try{localStorage.setItem(k,JSON.stringify([...s]))}catch{}};
+const fav=load('df_fav'),seen=load('df_seen');
+let tab='全部';
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+const drawTabs=()=>$('tabs').replaceChildren(...['全部','乐天','新世界','新罗','收藏'].map(t=>{
+  const n=t==='收藏'?fav.size:items.filter(i=>(t==='全部'||i.s===t)&&!seen.has(i.u)).length;
+  const b=el('button','',t+(n?' '+n:''));b.setAttribute('aria-pressed',t===tab);
+  b.onclick=()=>{tab=t;draw();(innerWidth>=500?document.querySelector('main'):window).scrollTo(0,0)};return b}));
+const label=(b,t)=>b.replaceChildren(el('i','','REF.NO '),t);
+function card(x){
+  const c=el('div','card');
+  const link=()=>{const a=el('a');a.href=x.u;a.target='_blank';a.rel='noopener noreferrer';
+    a.onclick=()=>{seen.add(x.u);save('df_seen',seen);c.querySelector('.nb')?.remove();drawTabs()};return a};
+  const top=link(),pic=el('div','pic','商品图'),img=el('img');
+  img.loading='lazy';img.alt=x.n;img.onerror=()=>img.remove();img.src=x.i;pic.append(img);
+  if(!seen.has(x.u))pic.append(el('span','nb','NEW'));
+  top.append(pic,el('span','brand',x.b));
+  const f=el('button','fav');
+  const mark=()=>{const on=fav.has(x.u);f.textContent=on?'★ 已收藏':'☆ 收藏';f.setAttribute('aria-pressed',on)};mark();
+  f.onclick=()=>{fav.has(x.u)?fav.delete(x.u):fav.add(x.u);save('df_fav',fav);mark();tab==='收藏'?draw():drawTabs()};
+  const r=el('button','ref');label(r,x.r);r.title='点一下复制 '+x.r;r.onclick=()=>copy(x.r,r);
+  const bot=link(),p=el('span','price');p.append(el('b','',x.p),' · '+x.s);bot.append(el('span','name',x.n),p);
+  c.append(top,f,r,bot);return c}
+// 编号较长时稍微缩小，始终保持一行；仍放不下的用省略号，复制的是完整编号
+const fit=r=>{let z=13;r.style.fontSize='';while(r.scrollWidth>r.clientWidth&&z>10.5){z-=.5;r.style.fontSize=z+'px'}};
+// 时间都用韩国时间
+const when=t=>{const f=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)).reduce((a,p)=>(a[p.type]=p.value,a),{});return `${f.month}/${f.day} ${f.hour}:${f.minute}`};
+function drawWarn(){
+  const w=$('warn');w.hidden=true;w.textContent='';
+  if(tab==='新世界'){
+    const a=el('a','','打开官网看最新');a.href='https://www.ssgdfs.com/cn/dispctg/initDispCtg?disp_ctg_no=2105008740&sort=created_at_desc';a.target='_blank';a.rel='noopener noreferrer';
+    w.append(`新世界的网站不允许自动读取，这里停在 ${when(data.ssgAt)}。`,a);w.hidden=false;return}
+  const bad=Object.entries(data.shops).filter(([n,x])=>(tab==='全部'||tab===n)&&(!x.ok||Date.now()-new Date(x.at)>7*36e5));
+  if(bad.length){w.textContent=bad.map(([n,x])=>`${n}没有更新成功，商品停在 ${x.at?when(x.at):'—'}`).join('；');w.hidden=false}}
+async function refresh(){
+  try{
+    const get=f=>fetch(f+'?'+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw r.status;return r.json()});
+    const [d,g]=await Promise.all([get('data.json'),get('ssg.json')]);
+    $('note').textContent='更新于 '+when(d.checked)+'（韩国时间）';
+    if(d.checked===data.checked)return;
+    data={...d,ssgAt:g.at};
+    // 新看到的排前面，同一次看到的三家穿插排列
+    items=[...d.items,...g.items].sort((a,b)=>new Date(b.t).setMinutes(0,0,0)-new Date(a.t).setMinutes(0,0,0)||a.k-b.k);
+    draw();
+  }catch(e){if(!items.length)$('note').textContent='读取失败，请检查网络后重新打开'}}
+function draw(){
+  drawTabs();
+  const show=items.filter(i=>tab==='收藏'?fav.has(i.u):tab==='全部'||i.s===tab);
+  $('list').replaceChildren(...show.map(card));
+  $('empty').hidden=show.length>0||tab!=='收藏';$('all').hidden=tab==='收藏'||!show.length;drawWarn();
+  document.querySelectorAll('.ref').forEach(fit)}
+async function copy(t,b){
+  let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch{
+    const a=el('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';document.body.append(a);a.select();
+    try{ok=document.execCommand('copy')}catch{}a.remove()}
+  b.textContent=ok?'已复制 ✓':'复制失败';setTimeout(()=>label(b,t),1300)}
+$('all').onclick=()=>{items.forEach(i=>(tab==='全部'||i.s===tab)&&seen.add(i.u));save('df_seen',seen);draw()};
+drawTabs();refresh();setInterval(refresh,6e5);
+document.addEventListener('visibilitychange',()=>document.hidden||refresh());
+}
+</script>
+</body>
+</html>
