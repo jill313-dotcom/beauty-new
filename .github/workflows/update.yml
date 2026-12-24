@@ -22,6 +22,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main # 用排队结束时的最新版本，避免和上一次更新冲突
       - name: 抓取新品
         id: scrape
         continue-on-error: true
